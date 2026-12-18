@@ -70,6 +70,22 @@ As well as providing tick rate averages, spark can also **monitor individual tic
 
 For a comparison between spark, WarmRoast, Minecraft timings and other profiles, see this [page](https://spark.lucko.me/docs/misc/spark-vs-others) in the spark docs.
 
+## Forge 1.19.2 backport (Valhelsia 5)
+
+This fork contains an extra module, `spark-forge1192`, which backports the current version of spark
+to **Minecraft 1.19.2 / Forge 43.x** (built against Forge 43.3.8), so that it can be used with modpacks
+such as Valhelsia 5 (5.3.0).
+
+Build it with Java 25 (required by the Gradle build itself):
+
+```
+./gradlew :spark-forge1192:build
+```
+
+The mod jar is written to `spark-forge1192/build/libs/spark-<version>-forge-1.19.2.jar`.
+Use that file, not the `-dev.jar` one (the `-dev` jar still uses Mojang names and only works in a development environment).
+Put it in the `mods` folder of the client and/or server, replacing any older spark jar.
+
 ## License
 
 spark is free & open source. It is released under the terms of the GNU GPLv3 license. Please see [`LICENSE.txt`](LICENSE.txt) for more information. 

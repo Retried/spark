@@ -1,0 +1,85 @@
+plugins {
+    id 'com.gradleup.shadow'
+    id 'net.minecraftforge.gradle' version '[7.0.13,8.0)'
+    id 'net.minecraftforge.renamer' version '1.1.0'
+}
+
+// Backport of the spark Forge mod to Minecraft 1.19.2 / Forge 43.x
+// (e.g. for the Valhelsia 5 modpack). Minecraft 1.19.2 runs on Java 17.
+tasks.withType(JavaCompile).configureEach {
+    // override, compile targeting J17
+    options.release = 17
+}
+
+minecraft {
+    mappings channel: 'official', version: '1.19.2'
+}
+
+configurations {
+    shade
+    implementation.extendsFrom shade
+}
+
+repositories {
+    minecraft.mavenizer(it)
+    maven fg.forgeMaven
+    maven fg.minecraftLibsMaven
+}
+
+dependencies {
+    implementation minecraft.dependency('net.minecraftforge:forge:1.19.2-43.3.8')
+    shade(project(':spark-common')) {
+        // use the java11+ bytesocks client instead
+        exclude group: 'me.lucko', module: 'bytesocks-java-client'
+        exclude group: 'org.java_websocket', module: 'Java-WebSocket'
+    }
+    shade 'me.lucko:bytesocks-java-client-j11:1.0-SNAPSHOT'
+}
+
+processResources {
+    from(sourceSets.main.resources.srcDirs) {
+        include 'META-INF/mods.toml'
+        expand (
+                'pluginVersion': project.pluginVersion,
+                'pluginDescription': project.pluginDescription
+        )
+    }
+
+    from(sourceSets.main.resources.srcDirs) {
+        exclude 'META-INF/mods.toml'
+    }
+}
+
+shadowJar {
+    // intermediate jar - still uses Mojang (official) names, only usable in a dev environment
+    archiveFileName = "spark-${project.pluginVersion}-forge-1.19.2-dev.jar"
+    configurations = [project.configurations.shade]
+
+    relocate 'net.kyori.adventure', 'me.lucko.spark.lib.adventure'
+    relocate 'net.kyori.examination', 'me.lucko.spark.lib.adventure.examination'
+    relocate 'net.kyori.option', 'me.lucko.spark.lib.adventure.option'
+    relocate 'net.bytebuddy', 'me.lucko.spark.lib.bytebuddy'
+    relocate 'com.google.protobuf', 'me.lucko.spark.lib.protobuf'
+    relocate 'org.objectweb.asm', 'me.lucko.spark.lib.asm'
+    relocate 'one.profiler', 'me.lucko.spark.lib.asyncprofiler'
+    relocate 'me.lucko.bytesocks.client', 'me.lucko.spark.lib.bytesocks'
+
+    project.applyExcludes(delegate)
+
+    mergeServiceFiles()
+}
+
+// Minecraft 1.19.2 uses SRG names at runtime, so the shaded jar has to be
+// remapped (reobfuscated) from the official mappings to SRG before it can be used in production.
+renamer.mappings.from minecraft.dependency.toSrgFile
+def renameShadowJar = renamer.classes('renameShadowJar', tasks.named('shadowJar', Jar)) {
+    output = layout.buildDirectory.file("libs/spark-${project.pluginVersion}-forge-1.19.2.jar")
+}
+
+tasks.named('assemble') {
+    dependsOn renameShadowJar
+}
+
+artifacts {
+    archives renameShadowJar
+}

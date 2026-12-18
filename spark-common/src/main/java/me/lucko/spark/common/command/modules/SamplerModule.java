@@ -58,6 +58,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -283,16 +284,21 @@ public class SamplerModule implements CommandModule {
 
         CompletableFuture<Sampler> future = sampler.getFuture();
 
+        // run completion callbacks on spark's own worker pool rather than the common ForkJoinPool:
+        // on some platforms (e.g. Forge 1.19.2) classes loaded from common pool threads are
+        // resolved against the wrong context class loader, which causes noisy errors.
+        Executor asyncExecutor = platform.getPlugin()::executeAsync;
+
         // send message if profiling fails
         future.whenCompleteAsync((s, throwable) -> {
             if (throwable != null) {
                 resp.broadcastPrefixed(text("Profiler operation failed unexpectedly. Error: " + throwable, RED));
                 platform.getPlugin().log(Level.SEVERE, "Profiler operation failed unexpectedly", throwable);
             }
-        });
+        }, asyncExecutor);
 
         // set activeSampler to null when complete.
-        sampler.getFuture().whenCompleteAsync((s, throwable) -> platform.getSamplerContainer().unsetActiveSampler(s));
+        sampler.getFuture().whenCompleteAsync((s, throwable) -> platform.getSamplerContainer().unsetActiveSampler(s), asyncExecutor);
 
         // await the result
         if (timeoutSeconds != -1) {
@@ -301,7 +307,7 @@ public class SamplerModule implements CommandModule {
             future.thenAcceptAsync(s -> {
                 resp.broadcastPrefixed(text("The active profiler has completed! Uploading results..."));
                 handleUpload(platform, resp, s, exportProps, saveToFile);
-            });
+            }, asyncExecutor);
         }
     }
 
