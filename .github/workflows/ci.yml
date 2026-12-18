@@ -4,13 +4,13 @@ on:
   push:
     branches:
       - 'master'
-      - 'forge-1.19.2'
+      - 'forge-1.19.2-backport'
     tags:
       - 'v*'
   pull_request:
     branches:
       - 'master'
-      - 'forge-1.19.2'
+      - 'forge-1.19.2-backport'
 
 env:
   REGISTRY: ghcr.io
