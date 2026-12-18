@@ -52,7 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-26.04-arm, windows-latest, macos-latest]
+        # only build on x64: Linux x64 is covered by build-gradle (ubuntu-26.04), Windows x64 here
+        os: [windows-latest]
 
     runs-on: ${{ matrix.os }}
 
