@@ -82,7 +82,8 @@ subprojects {
 
 def determinePatchVersion() {
     def tagInfo = providers.exec {
-        commandLine 'git', 'describe', '--tags'
+        // only consider upstream version tags, not the 'forge-1.19.2-v*' tags created by the release job
+        commandLine 'git', 'describe', '--tags', '--match', 'v*'
     }.standardOutput.asText.get().trim()
 
     return tagInfo.contains('-') ? tagInfo.split('-')[1] : 0
