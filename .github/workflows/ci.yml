@@ -77,3 +77,60 @@ jobs:
 
       - name: Run common module tests with Gradle wrapper
         run: ./gradlew --configure-on-demand :spark-common:test
+
+  # publishes the Forge 1.19.2 jar as a GitHub release for every push to the backport branch
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/forge-1.19.2-backport'
+    needs: [build-gradle, test-gradle]
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download built jars
+        uses: actions/download-artifact@v4
+        with:
+          name: jars
+          path: jars
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          jar=$(find jars -name 'spark-*-forge-1.19.2.jar')
+          if [ "$(echo "$jar" | grep -c .)" -ne 1 ]; then
+            echo "::error::Expected exactly one Forge 1.19.2 jar, found: ${jar:-none}"
+            exit 1
+          fi
+
+          version=$(basename "$jar" -forge-1.19.2.jar)
+          version=${version#spark-}
+          tag="forge-1.19.2-v$version"
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists, nothing to do"
+            exit 0
+          fi
+
+          {
+            echo "spark $version for Minecraft 1.19.2 (Forge 43.3.8, Valhelsia 5)."
+            echo
+            echo "Download \`$(basename "$jar")\` and put it in the \`mods\` folder."
+            if previous=$(git describe --tags --abbrev=0 --match 'forge-1.19.2-v*' 2> /dev/null); then
+              echo
+              echo "### Changes since $previous"
+              echo
+              git log --no-merges --format='- %s (%h)' "$previous..HEAD"
+            fi
+          } > notes.md
+
+          gh release create "$tag" "$jar" \
+            --target "$GITHUB_SHA" \
+            --title "spark $version (Forge 1.19.2)" \
+            --notes-file notes.md
